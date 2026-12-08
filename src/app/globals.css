@@ -99,3 +99,13 @@ dialog::backdrop {
   background: rgb(23 63 53 / 0.35);
   backdrop-filter: blur(2px);
 }
+
+/* Top loading bar (src/components/ui/navigation-progress.tsx): grows quickly, then
+   slows down so it is always visibly moving while a page loads */
+@keyframes cb-progress {
+  from { transform: scaleX(0.05); }
+  to { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [role='progressbar'] > div { animation: none !important; transform: none !important; }
+}

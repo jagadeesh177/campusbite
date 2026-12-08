@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
+import { Suspense } from 'react'
+import { NavigationProgress } from '@/components/ui/navigation-progress'
 import './globals.css'
 
 // Self-hosted variable fonts (no runtime or build-time calls to Google)
@@ -37,7 +39,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${jakarta.variable}`}>
-      <body className="min-h-dvh bg-bg text-ink antialiased">{children}</body>
+      <body className="min-h-dvh bg-bg text-ink antialiased">
+        {/* Top loading bar on every page change, in all three portals and the public site */}
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
+        {children}
+      </body>
     </html>
   )
 }
