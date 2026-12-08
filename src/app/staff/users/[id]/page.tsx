@@ -46,7 +46,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
                 ...(p?.externalStudentId ? [['Student ID', p.externalStudentId]] : []),
                 ['Mobile', p?.phone ?? '—'],
                 ['Department', p?.department ?? '—'],
-                ['Account type', p?.integrationSource === 'supabase' ? 'Self-registered (Supabase)' : 'Demo / legacy'],
+                ['Account type', p?.integrationSource === 'google' ? 'Google sign-in' : p?.integrationSource === 'supabase' ? 'Self-registered (email, legacy)' : 'Demo / legacy'],
                 ['Email verified', user.emailVerifiedAt ? formatDateTime(user.emailVerifiedAt, env.timezone) : 'Not yet'],
               ].map(([k, v]) => (
                 <div key={String(k)} className="flex justify-between gap-3">

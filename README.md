@@ -23,7 +23,7 @@ College canteen pre-ordering platform. Users order from anywhere on campus, pay 
 ### Why not Socket.IO / Auth.js?
 
 - **Realtime:** Vercel runs serverless functions; Socket.IO needs a long-lived server. CampusBite writes a `RealtimeEvent` row in the *same transaction* as each change, and `/api/events` streams rows the signed-in user is allowed to see. Clients reconnect automatically and fall back to 5-second polling. No extra service or credentials needed. If you later want push at large scale, swap the transport (Pusher/Ably) behind `src/lib/realtime/` without touching business logic.
-- **Auth:** customers sign in with **Google only** (Supabase Auth runs the OAuth/PKCE flow); a first Google sign-in creates a `USER` account. Staff and kitchen accounts are created by an administrator and sign in with email + password. In both cases CampusBite then issues its own HTTP-only session (`src/lib/auth/session.ts`), so every role decision stays on the server.
+- **Auth:** customers sign in with **Google only** (OAuth 2.0 / OpenID Connect with PKCE, run by CampusBite's own server on its own domain); a first Google sign-in creates a `USER` account. Staff and kitchen accounts are created by an administrator and sign in with email + password. In both cases CampusBite then issues its own HTTP-only session (`src/lib/auth/session.ts`), so every role decision stays on the server.
 
 ---
 
@@ -37,16 +37,17 @@ prisma/
 src/
   app/
     (site)/              public website: landing, about, support, privacy, terms
-    login/, activate/    three login portals + user registration
-    auth/confirm/        landing page for Supabase activation / reset links
-    user/             user portal
+    login/               customer (Google), staff and kitchen login pages
+    auth/google, callback/  Google sign-in start + return (OAuth/PKCE on our own domain)
+    account/password/    staff/kitchen password change
+    user/                customer portal
     canteen/             canteen portal (orders board, pickup, menu, settings)
     staff/               staff/admin portal (dashboard, users, canteen, food, payments, reports, team, audit)
     actions/             server actions (thin wrappers: authenticate → call service)
     api/                 events (SSE), Razorpay verify/webhook, images, CSV export, cron
   lib/
-    auth/                sessions, passwords, guards, permissions, rate limiting, login,
-                         supabase.ts + user-auth.ts (user registration via Supabase Auth)
+    auth/                sessions, passwords, guards, permissions, rate limiting,
+                         login.ts (staff/kitchen), google.ts + google-oauth.ts (customers)
     orders/              state machine, pricing, order creation, transitions, pickup, expiry
     payments/            gateways, signature verification, confirmation, refunds, simulator, webhooks
     realtime/            event publishing
@@ -79,7 +80,7 @@ Old links keep working: `/user/menu` → Home, `/user/history` → My Orders, `/
 | `STAFF` | Authorised administrators who manage the platform | Created by an administrator only (email + password) | `/login/staff` |
 | `CANTEEN` | Canteen operators who manage food items and orders | Created by an administrator only (email + password) | `/login/canteen` |
 
-The role is always assigned on the server and read from CampusBite's database — never from a form or from Supabase.
+The role is always assigned on the server and read from CampusBite's database — never from a form or from Google.
 
 **Renamed from `STUDENT`:** the `USER` role was previously called `STUDENT`. Migration `20261116140000_role_user_rename` renames it in place (`ALTER TYPE … RENAME VALUE`), renames the `StudentProfile` table to `UserProfile` and `RealtimeEvent.studentUserId` to `forUserId`, and relabels stored `'STUDENT'` values in order-history and audit rows. Migration `20261116140100_staff_permission_users` renames the staff permission `STUDENTS` to `USERS`. No rows are deleted; accounts, orders, payments and relationships are unchanged. Old URLs (`/student/*`, `/login/student`, `/staff/students/*`) permanently redirect to the new ones. Audit entries written before the rename keep their original `student.*` action names.
 
@@ -143,7 +144,7 @@ Created by the seed. **Never shown on login pages.** Delete or change them befor
 | Canteen (manager) | `kitchen@college.edu` | `Canteen@123` | orders, menu, settings |
 | Canteen (counter) | `counter@college.edu` | `Canteen@123` | orders only |
 
-Demo **users** keep their seeded password hash but customers can only sign in with Google, so locally use *Continue with Google* (Supabase must be configured) or the staff/kitchen accounts.
+Demo **users** keep their seeded password hash but customers can only sign in with Google, so locally use *Continue with Google* (needs `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in `.env`) or the staff/kitchen accounts.
 
 **Testing two roles at once in one browser:** cookies are per host, so use `http://localhost:3000` for one role and `http://127.0.0.1:3000` (or `127.0.0.2`) for another.
 
@@ -171,18 +172,19 @@ Customers can permanently delete their account from **Profile → Delete account
 - Deletion is refused while an order is being prepared, is ready, or has a refund pending. Staff cannot restore a deleted account.
 - Signing in with Google again later starts a brand-new, empty account.
 
-### Supabase + Google configuration
+### Google configuration
 
 | Variable | Value |
 |---|---|
-| `SUPABASE_URL` | Project URL (Supabase → Project Settings → API) |
-| `SUPABASE_ANON_KEY` | The project's **anon / publishable** key. The service-role key is **not** needed. |
-| `APP_URL` | Public HTTPS address, e.g. `https://getcampusbite.vercel.app` |
+| `GOOGLE_CLIENT_ID` | The Web client's ID (Google Cloud → Google Auth Platform → Clients) |
+| `GOOGLE_CLIENT_SECRET` | That client's secret. Server-side only. |
+| `APP_URL` | Public HTTPS address, e.g. `https://getcampusbite.vercel.app` — the callback is `APP_URL/auth/callback` |
 
-1. **Google Cloud → Google Auth Platform:** External app, published (*In production*); Branding with home, privacy (`/privacy`) and terms (`/terms`) links; a *Web application* OAuth client whose redirect URI is `https://<project>.supabase.co/auth/v1/callback`. Requests only name and email, so no Google review is needed (adding a logo would trigger one).
-2. **Supabase → Authentication → Sign In / Providers → Google:** enabled, with that client's ID and secret.
-3. **Supabase → URL Configuration:** Site URL = `APP_URL`; Redirect URLs include `https://getcampusbite.vercel.app/**` and `http://localhost:3000/**` (local sign-in therefore needs port 3000).
-4. Run [`supabase/delete_own_user.sql`](supabase/delete_own_user.sql) once in the SQL Editor: a refused Google sign-in removes its stray Supabase login without storing a service-role key.
+1. **Google Cloud → Google Auth Platform:** External app, published (*In production*); Branding with home, privacy (`/privacy`) and terms (`/terms`) links and `getcampusbite.vercel.app` as an authorised domain. Requests only name and email (`openid email profile`), so no Google review is needed for sign-in. To show the app name instead of the domain on Google's screen, submit the brand for verification (do not add a logo unless you want a full review).
+2. **The Web client's Authorised redirect URIs:** `https://getcampusbite.vercel.app/auth/callback` and `http://localhost:3000/auth/callback` (local sign-in therefore needs port 3000).
+3. The flow: `/auth/google` stores a random state, PKCE verifier and nonce in an HTTP-only cookie and sends the browser to Google; `/auth/callback` checks the state, exchanges the code with Google directly, checks the ID token's issuer, audience, expiry, nonce and verified email, and links the account by Google account id (`User.googleSub`), then by email.
+
+Supabase is no longer used. `User.supabaseUserId` keeps old ids for history only.
 
 ## Tests
 
@@ -190,9 +192,9 @@ Customers can permanently delete their account from **Profile → Delete account
 npm test
 ```
 
-99 tests. Integration tests run against `<your database>_test` (created/migrated automatically with `prisma migrate deploy`; tables are truncated per test — the runner refuses any database not ending in `_test`). Covered:
+101 tests. Integration tests run against `<your database>_test` (created/migrated automatically with `prisma migrate deploy`; tables are truncated per test — the runner refuses any database not ending in `_test`). Covered:
 
-- Google sign-in (Supabase replaced by an in-memory fake with PKCE): first sign-in creates one USER, simultaneous first sign-ins, returning users, deactivated accounts, identity takeover, staff/kitchen emails refused; staff/kitchen password login, wrong portal, temporary password → forced change, admin reset, rate limiting (incl. atomicity under concurrency)
+- Google sign-in (Google's token endpoint replaced by an in-memory fake): first sign-in creates one USER, existing customers linked by email, simultaneous first sign-ins, forged state, replayed token (nonce), reused code, unverified email, deactivated accounts, identity takeover, staff/kitchen emails refused; staff/kitchen password login, wrong portal, temporary password → forced change, admin reset, rate limiting (incl. atomicity under concurrency)
 - Menu availability, cart calculations, server-side pricing (client prices ignored)
 - Order creation idempotency under 6 simultaneous submissions; 8 users ordering at once; kitchen capacity
 - Payment verification, amount/currency mismatch (fake confirmation), cross-user payment attempts, failed-then-retried payments
@@ -210,7 +212,7 @@ npm test
 2. **Environment variables** (Vercel → Project → Settings → Environment Variables): everything in `.env.example`. In production set:
    - `PAYMENT_PROVIDER="razorpay"`, Razorpay keys, `PAYMENT_SIMULATOR_ENABLED="false"`
    - `APP_URL` to your HTTPS domain
-   - `SUPABASE_URL` and `SUPABASE_ANON_KEY`, with the Google provider configured (see *Supabase + Google configuration*) — required for customer sign-in
+   - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (see *Google configuration*) — required for customer sign-in
 3. **Build command:** Vercel uses `npm run vercel-build` automatically, which runs `prisma generate && prisma migrate deploy && next build`.
 4. **Region:** `vercel.json` pins functions to Singapore (`sin1`); put the database in the same region.
 5. **Cron:** `vercel.json` schedules `/api/cron/expire-orders` daily (Hobby plan limit): it reconciles missed payments and refunds, expires unpaid orders and purges expired sessions, old live-update events and stale rate-limit counters. Unpaid orders are also expired automatically before every checkout and whenever the kitchen board loads. On a Pro plan you can run it every 15 minutes.

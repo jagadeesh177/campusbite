@@ -80,6 +80,7 @@ export async function deleteOwnAccount(
           email: `deleted-${user.id}@${DELETED_EMAIL_DOMAIN}`,
           passwordHash: null,
           supabaseUserId: null,
+          googleSub: null,
           status: 'DEACTIVATED',
           emailVerifiedAt: null,
           lastLoginAt: null,

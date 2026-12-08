@@ -38,6 +38,13 @@ export const env = {
       allowLive: process.env.RAZORPAY_ALLOW_LIVE === 'true',
     }
   },
+  /** Google sign-in for customers (Google Cloud → Google Auth Platform → Clients). The secret stays server-side. */
+  get google() {
+    return {
+      clientId: process.env.GOOGLE_CLIENT_ID ?? '',
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
+    }
+  },
   get cronSecret() {
     return process.env.CRON_SECRET ?? ''
   },

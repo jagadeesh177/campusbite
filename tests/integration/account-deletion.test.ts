@@ -1,22 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/auth/supabase', async () => (await import('../fake-supabase')).fakeSupabaseModule)
+vi.mock('@/lib/auth/google-oauth', async () => (await import('../fake-google')).fakeGoogleOAuthModule)
 
-const { fake } = await import('../fake-supabase')
+const { fakeGoogle } = await import('../fake-google')
+const { google } = await import('../google-helper')
 const { deleteOwnAccount, isDeletedAccountEmail } = await import('@/lib/account-deletion')
 const { setUserAccess } = await import('@/lib/admin')
-const { finishGoogleSignIn, startGoogleSignIn } = await import('@/lib/auth/google')
 const { createOrder } = await import('@/lib/orders/create-order')
 const { AppError } = await import('@/lib/errors')
 const { createMenu, createStaff, prisma, resetDb, setupKitchen, uuid } = await import('../helpers')
 
 async function expectAppError(p: Promise<unknown>, code: InstanceType<typeof AppError>['code'], message?: RegExp) {
   await expect(p).rejects.toSatisfy((e: unknown) => e instanceof AppError && e.code === code && (!message || message.test(e.message)))
-}
-
-async function google(email: string) {
-  const start = await startGoogleSignIn()
-  return finishGoogleSignIn(fake.googleCode(email), start!.state)
 }
 
 /** A user who signed up with Google */
@@ -29,7 +24,7 @@ async function registered(email = 'asha.kumar@gmail.com') {
 
 beforeEach(async () => {
   await resetDb()
-  fake.reset()
+  fakeGoogle.reset()
 })
 
 describe('delete account', () => {
@@ -60,7 +55,7 @@ describe('delete account', () => {
     const co = await createOrder(actor, { items: [{ foodItemId: menu.samosa.id, quantity: 1 }], idempotencyKey: uuid() })
     expect(await deleteOwnAccount(actor, { confirm: 'DELETE' })).toEqual({ anonymised: true })
     const after = await prisma.user.findUniqueOrThrow({ where: { id: user.id } })
-    expect(after).toMatchObject({ name: 'Deleted user', status: 'DEACTIVATED', supabaseUserId: null })
+    expect(after).toMatchObject({ name: 'Deleted user', status: 'DEACTIVATED', supabaseUserId: null, googleSub: null })
     expect(isDeletedAccountEmail(after.email)).toBe(true)
     expect(await prisma.userProfile.count({ where: { userId: user.id } })).toBe(0)
     expect((await prisma.order.findUniqueOrThrow({ where: { id: co.orderId } })).status).toBe('CANCELLED')

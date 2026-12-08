@@ -8,7 +8,7 @@ import { env } from '@/lib/env'
 
 export const dynamic = 'force-dynamic'
 
-/** Google sends customers back here. Only USER accounts are ever signed in this way. */
+/** Google sends customers back here (?code&state). Only USER accounts are ever signed in this way. */
 export async function GET(req: NextRequest) {
   const base = env.appUrl.replace(/\/$/, '')
   const state = req.cookies.get(OAUTH_COOKIE)?.value
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
   } catch {
     return fail('rate_limited')
   }
-  const r = await finishGoogleSignIn(code, state)
+  const r = await finishGoogleSignIn(code, req.nextUrl.searchParams.get('state') ?? '', state)
   if (!r.ok) return fail(r.reason)
   await createSession(r.userId, 'USER')
   const res = NextResponse.redirect(`${base}${PORTAL_HOME.USER}${r.created ? '?welcome=1' : ''}`)

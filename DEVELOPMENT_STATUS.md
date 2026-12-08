@@ -9,7 +9,7 @@ Legend: ✅ done & verified · 🟡 works, needs attention · ⛔ not built
 | Area | Status | Notes |
 |---|---|---|
 | Public website | ✅ | Landing, about, support, privacy, terms, refund and shipping policies |
-| Customer sign-in | ✅ | **Google only** (Supabase Auth, PKCE). First sign-in creates a `USER`; Google app published (*In production*). Verified live and on localhost |
+| Customer sign-in | ✅ | **Google only**, run on our own domain (OAuth + PKCE, no third party in between). First sign-in creates a `USER`; Google app published (*In production*). Verified live and on localhost |
 | Staff / kitchen sign-in | ✅ | Email + password, accounts created only by an administrator, temporary password → forced change, admin reset. Verified live and on localhost |
 | Role-based access | ✅ | Enforced in middleware, layouts, pages, server actions, API routes and services; roles read only from the database |
 | Customer portal | ✅ | Menu (compact list on phones, photo grid on larger screens), cart & checkout, Razorpay payment, live tracking with pickup QR/code, cancel, profile, delete account |
@@ -18,7 +18,7 @@ Legend: ✅ done & verified · 🟡 works, needs attention · ⛔ not built
 | Payments | ✅ | Razorpay **live**; signature + server-side fetch before confirming; idempotent webhooks; a duplicate second payment is refunded automatically |
 | Refunds | ✅ | Normal speed (5–7 working days); never shown as refunded before staff confirm the bank credit; double-refund protection |
 | Realtime | ✅ | SSE + polling fallback, filtered per user/role |
-| Tests | ✅ | 99 passing (unit + integration) |
+| Tests | ✅ | 101 passing (unit + integration) |
 | Deployment | ✅ | Vercel (Singapore) + Neon Postgres; daily cron for reconciliation, expiry and cleanup |
 
 ## Known gaps
@@ -33,8 +33,8 @@ Legend: ✅ done & verified · 🟡 works, needs attention · ⛔ not built
 
 ## Decisions log
 
-- Customers: Google only. Staff/kitchen: admin-managed email + password. CampusBite issues its own HTTP-only DB session; roles always come from CampusBite's database, never from Google or Supabase.
-- Supabase is used only with the public anon key; no service-role key is stored.
+- Customers: Google only. Staff/kitchen: admin-managed email + password. CampusBite issues its own HTTP-only DB session; roles always come from CampusBite's database, never from Google.
+- Google sign-in runs on CampusBite's own domain (since 8 Dec 2026), so Google's screen names CampusBite's site; Supabase is no longer used.
 - Realtime via SSE + an event table instead of Socket.IO — works on serverless without another service.
 - Money stored as `DECIMAL(10,2)`, computed in integer paise.
 - Orders are confirmed only by `confirmPayment()` after verified payment; row lock + compare-and-set make it idempotent.

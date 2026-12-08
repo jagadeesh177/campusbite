@@ -88,7 +88,8 @@ model User {
   name               String
   passwordHash       String?
   /// Supabase Auth user id (self-registered users). Staff/canteen never have one.
-  supabaseUserId     String?    @unique
+  supabaseUserId     String?    @unique // legacy: Supabase Auth id from before Google sign-in moved to our domain
+  googleSub          String?    @unique // Google account id (OpenID "sub") for customers who sign in with Google
   role               Role
   status             UserStatus @default(PENDING_VERIFICATION)
   emailVerifiedAt    DateTime?
