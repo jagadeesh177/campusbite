@@ -101,7 +101,7 @@ export function PersonalInfo({ details }: { details: PersonalDetails }) {
               </Select>
             </Field>
             <div className="flex flex-wrap gap-2 pt-1">
-              <SubmitButton pendingText="Saving…">Save Changes</SubmitButton>
+              <SubmitButton pendingText="Saving changes…">Save Changes</SubmitButton>
               {/* Cancel unmounts the form, discarding anything typed */}
               <Button variant="secondary" onClick={() => setEditing(false)}>Cancel</Button>
             </div>

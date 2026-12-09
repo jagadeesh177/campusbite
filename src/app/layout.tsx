@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
 import { Suspense } from 'react'
 import { NavigationProgress } from '@/components/ui/navigation-progress'
+import { Toaster } from '@/components/ui/toast'
 import './globals.css'
 
 // Self-hosted variable fonts (no runtime or build-time calls to Google)
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <NavigationProgress />
         </Suspense>
         {children}
+        <Toaster />
       </body>
     </html>
   )

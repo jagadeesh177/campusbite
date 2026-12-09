@@ -76,7 +76,7 @@ export function KitchenSettingsForm({ values }: { values: KitchenSettingsValues 
           {state && !state.ok && <span className="font-semibold text-danger-ink">{state.error}</span>}
           {!state && <span className="text-muted">Changes apply to users immediately after saving.</span>}
         </div>
-        <SubmitButton size="lg" pendingText="Saving…">Save settings</SubmitButton>
+        <SubmitButton size="lg" pendingText="Saving changes…">Save settings</SubmitButton>
       </div>
     </form>
   )

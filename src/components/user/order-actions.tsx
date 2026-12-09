@@ -2,11 +2,12 @@
 
 import { useRouter } from 'next/navigation'
 import { cancelOrderAction } from '@/app/actions/user'
-import { ConfirmDialog, Flash, useFlash } from '@/components/ui/client'
+import { ConfirmDialog, useFlash } from '@/components/ui/client'
+import { call } from '@/lib/client-action'
 
 export function CancelOrderButton({ orderId, paid }: { orderId: string; paid: boolean }) {
   const router = useRouter()
-  const [flash, setFlash] = useFlash()
+  const [, setFlash] = useFlash()
   return (
     <>
       <ConfirmDialog
@@ -19,14 +20,14 @@ export function CancelOrderButton({ orderId, paid }: { orderId: string; paid: bo
             : 'Your unpaid order will be cancelled.'
         }
         confirmLabel="Yes, cancel"
+        busyLabel="Cancelling…"
         confirmVariant="danger"
         onConfirm={async () => {
-          const r = await cancelOrderAction(orderId)
+          const r = await call(cancelOrderAction(orderId))
           setFlash(r.ok ? { tone: 'success', text: r.message ?? 'Cancelled' } : { tone: 'danger', text: r.error })
           router.refresh()
         }}
       />
-      <Flash flash={flash} />
     </>
   )
 }

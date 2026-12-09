@@ -1,4 +1,5 @@
 import { Notice } from '@/components/ui/misc'
+import { GoogleButton } from './google-button'
 
 /** Google's "G" mark, as required on a "Continue with Google" button. */
 function GoogleMark() {
@@ -17,12 +18,7 @@ export function GoogleSignIn({ notice }: { notice?: { tone: 'danger' | 'success'
   return (
     <div className="space-y-5">
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
-      <a
-        href="/auth/google"
-        className="flex min-h-13 w-full items-center justify-center gap-3 rounded-xl border border-line bg-surface px-4 text-base font-semibold text-ink shadow-sm transition hover:border-primary/40 hover:bg-primary-soft/40"
-      >
-        <GoogleMark /> Continue with Google
-      </a>
+      <GoogleButton mark={<GoogleMark />} />
     </div>
   )
 }

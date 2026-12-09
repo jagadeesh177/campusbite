@@ -109,3 +109,36 @@ dialog::backdrop {
 @media (prefers-reduced-motion: reduce) {
   [role='progressbar'] > div { animation: none !important; transform: none !important; }
 }
+
+/* Toasts slide in */
+@keyframes cb-toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Shimmer skeletons: a soft highlight sweeps across placeholders while content loads */
+@keyframes cb-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+.skeleton {
+  background-color: color-mix(in srgb, var(--color-line) 70%, transparent);
+  background-image: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.65) 50%, transparent 80%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: cb-shimmer 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}
+
+/* Branded page loader (src/components/ui/brand-loader.tsx) */
+@keyframes cb-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes cb-steam {
+  0% { opacity: 0; transform: translateY(8px) scaleY(0.6); }
+  40% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateY(-14px) scaleY(1.1); }
+}

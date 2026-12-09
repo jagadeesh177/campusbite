@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Camera, CameraOff, CheckCircle2, Loader2, QrCode, ScanLine, ShieldAlert } from 'lucide-react'
+import { Camera, CameraOff, CheckCircle2, QrCode, ScanLine, ShieldAlert } from 'lucide-react'
 import { completePickupAction, lookupPickupAction } from '@/app/actions/canteen'
 import { Button } from '@/components/ui/button'
 import { Card, CardBody } from '@/components/ui/card'
@@ -9,6 +9,8 @@ import { OrderStatusBadge } from '@/components/ui/badge'
 import { Notice } from '@/components/ui/misc'
 import { formatINR } from '@/lib/money'
 import type { PickupPreview } from '@/lib/orders/pickup'
+import { call } from '@/lib/client-action'
+import { LoadingButton } from '@/components/ui/client'
 
 type Detector = { detect: (src: CanvasImageSource) => Promise<{ rawValue: string }[]> }
 
@@ -43,7 +45,7 @@ export function PickupStation() {
       setError(null)
       setDone(null)
       setPreview(null)
-      const r = await lookupPickupAction(value)
+      const r = await call(lookupPickupAction(value))
       setBusy(false)
       if (!r.ok) return setError(r.error)
       setRaw(value)
@@ -87,7 +89,7 @@ export function PickupStation() {
   async function handOver() {
     setBusy(true)
     setError(null)
-    const r = await completePickupAction(raw)
+    const r = await call(completePickupAction(raw))
     setBusy(false)
     if (!r.ok) {
       setError(r.error)
@@ -140,9 +142,9 @@ export function PickupStation() {
               aria-label="Pickup code"
               className="h-14 min-w-0 flex-1 rounded-xl border border-line px-4 text-center font-mono text-xl font-bold tracking-[0.3em] uppercase focus:border-accent focus:shadow-[var(--shadow-focus)] focus:outline-none"
             />
-            <Button type="submit" size="xl" disabled={busy || input.trim().length < 6}>
-              {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Check'}
-            </Button>
+            <LoadingButton type="submit" size="xl" loading={busy} loadingText="Checking…" disabled={input.trim().length < 6}>
+              Check
+            </LoadingButton>
           </form>
         </CardBody>
       </Card>
@@ -179,9 +181,9 @@ export function PickupStation() {
               </ul>
               <div className="mt-3 text-right text-sm text-muted">Paid {formatINR(preview.totalPaise)}</div>
               {preview.canCollect ? (
-                <Button size="xl" className="mt-5 w-full" onClick={handOver} disabled={busy}>
-                  {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5 text-accent" />} Hand over & mark collected
-                </Button>
+                <LoadingButton size="xl" className="mt-5 w-full" onClick={handOver} loading={busy} loadingText="Handing over…">
+                  <CheckCircle2 className="h-5 w-5 text-accent" /> Hand over & mark collected
+                </LoadingButton>
               ) : (
                 <div className="mt-5 flex items-center gap-2 rounded-xl bg-danger-soft px-4 py-3 font-semibold text-danger-ink">
                   <ShieldAlert className="h-5 w-5" /> {preview.problem}

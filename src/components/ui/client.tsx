@@ -1,10 +1,49 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { useFormStatus } from 'react-dom'
 import { Loader2 } from 'lucide-react'
 import { Button, type ButtonSize, type ButtonVariant } from './button'
-import { cn } from '@/lib/cn'
+import { toast } from './toast'
+
+/** After this long, a still-running action tells the person it's slow (never "done" before the server says so). */
+const SLOW_MS = 8000
+const SLOW_TEXT = 'This is taking a little longer than usual… please keep this page open.'
+
+/**
+ * The one loading button used across all three portals. While `loading`:
+ *  • it is disabled (no double submits) and marked aria-busy
+ *  • it shows a spinner and `loadingText` (e.g. "Placing order…")
+ *  • it keeps exactly the same size: both labels share one grid cell, so the
+ *    button is always as wide as the longer of the two — no layout jump
+ *  • after 8 s it adds a "taking a little longer" notice
+ */
+export function LoadingButton({
+  loading = false,
+  loadingText,
+  children,
+  disabled,
+  ...props
+}: ComponentProps<typeof Button> & { loading?: boolean; loadingText?: ReactNode }) {
+  useEffect(() => {
+    if (!loading) return
+    const t = setTimeout(() => toast.info(SLOW_TEXT, 6000), SLOW_MS)
+    return () => clearTimeout(t)
+  }, [loading])
+  return (
+    <Button {...props} disabled={loading || disabled} aria-busy={loading || undefined}>
+      <span className="grid place-items-center [&>*]:[grid-area:1/1]">
+        <span className={loading ? 'invisible inline-flex items-center gap-[inherit]' : 'inline-flex items-center gap-2'} aria-hidden={loading || undefined}>
+          {children}
+        </span>
+        <span className={loading ? 'inline-flex items-center gap-2' : 'invisible inline-flex items-center gap-2'} aria-hidden={!loading || undefined}>
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          {loadingText ?? 'Please wait…'}
+        </span>
+      </span>
+    </Button>
+  )
+}
 
 export function SubmitButton({
   children,
@@ -23,10 +62,9 @@ export function SubmitButton({
 }) {
   const { pending } = useFormStatus()
   return (
-    <Button type="submit" variant={variant} size={size} className={className} disabled={pending || disabled} aria-busy={pending}>
-      {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-      {pending ? (pendingText ?? children) : children}
-    </Button>
+    <LoadingButton type="submit" variant={variant} size={size} className={className} disabled={disabled} loading={pending} loadingText={pendingText}>
+      {children}
+    </LoadingButton>
   )
 }
 
@@ -48,7 +86,10 @@ export function ConfirmDialog({
   triggerSize = 'md',
   triggerClassName,
   disabled,
+  busyLabel,
 }: {
+  /** Shown on the confirm button while the action runs, e.g. "Cancelling…" */
+  busyLabel?: string
   trigger: ReactNode
   title: string
   description?: ReactNode
@@ -125,10 +166,9 @@ export function ConfirmDialog({
             <Button variant="ghost" onClick={() => ref.current?.close()} disabled={busy}>
               Go back
             </Button>
-            <Button type="submit" variant={confirmVariant} disabled={busy || (requireReason && !reason.trim())}>
-              {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            <LoadingButton type="submit" variant={confirmVariant} loading={busy} loadingText={busyLabel} disabled={requireReason && !reason.trim()}>
               {confirmLabel}
-            </Button>
+            </LoadingButton>
           </div>
         </form>
       </dialog>
@@ -136,28 +176,14 @@ export function ConfirmDialog({
   )
 }
 
-/** Small transient message shown after an action. */
-export function useFlash(timeout = 3500) {
-  const [flash, setFlash] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null)
-  useEffect(() => {
-    if (!flash) return
-    const t = setTimeout(() => setFlash(null), timeout)
-    return () => clearTimeout(t)
-  }, [flash, timeout])
-  return [flash, setFlash] as const
-}
-
-export function Flash({ flash }: { flash: { tone: 'success' | 'danger'; text: string } | null }) {
-  if (!flash) return null
-  return (
-    <div
-      role="status"
-      className={cn(
-        'fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-xl px-4 py-2.5 text-sm font-medium shadow-lift md:bottom-6',
-        flash.tone === 'success' ? 'bg-primary text-white' : 'bg-danger text-white',
-      )}
-    >
-      {flash.text}
-    </div>
-  )
+/**
+ * Kept for existing callers: `setFlash({ tone, text })` now shows a toast, so
+ * every success / error message looks the same in all three portals.
+ */
+type FlashMsg = { tone: 'success' | 'danger'; text: string } | null
+export function useFlash() {
+  const set = (f: FlashMsg) => {
+    if (f) (f.tone === 'success' ? toast.success : toast.error)(f.text)
+  }
+  return [null as FlashMsg, set] as const
 }

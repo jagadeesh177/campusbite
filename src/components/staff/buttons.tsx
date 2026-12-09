@@ -2,14 +2,13 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { Loader2 } from 'lucide-react'
 import { checkRefundStatusAction, confirmRefundCreditAction, partialRefundAction, processRefundAction, setUserAccessAction } from '@/app/actions/staff'
-import { Button } from '@/components/ui/button'
-import { ConfirmDialog, Flash, useFlash } from '@/components/ui/client'
+import { ConfirmDialog, LoadingButton, useFlash } from '@/components/ui/client'
+import { call } from '@/lib/client-action'
 
 export function UserAccessButton({ userId, active, name }: { userId: string; active: boolean; name: string }) {
   const router = useRouter()
-  const [flash, setFlash] = useFlash()
+  const [, setFlash] = useFlash()
   return (
     <>
       <ConfirmDialog
@@ -23,14 +22,14 @@ export function UserAccessButton({ userId, active, name }: { userId: string; act
             : 'They will be able to sign in and order again.'
         }
         confirmLabel={active ? 'Revoke access' : 'Restore access'}
+        busyLabel={active ? 'Revoking…' : 'Restoring…'}
         confirmVariant={active ? 'danger' : 'primary'}
         onConfirm={async () => {
-          const r = await setUserAccessAction(userId, !active)
+          const r = await call(setUserAccessAction(userId, !active))
           setFlash(r.ok ? { tone: 'success', text: r.message ?? 'Done' } : { tone: 'danger', text: r.error })
           router.refresh()
         }}
       />
-      <Flash flash={flash} />
     </>
   )
 }
@@ -38,23 +37,23 @@ export function UserAccessButton({ userId, active, name }: { userId: string; act
 export function ProcessRefundButton({ refundId, label = 'Process refund' }: { refundId: string; label?: string }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
-  const [flash, setFlash] = useFlash()
+  const [, setFlash] = useFlash()
   return (
     <>
-      <Button
+      <LoadingButton
         size="sm"
-        disabled={busy}
+        loading={busy}
+        loadingText="Processing refund…"
         onClick={async () => {
           setBusy(true)
-          const r = await processRefundAction(refundId)
+          const r = await call(processRefundAction(refundId))
           setBusy(false)
           setFlash(r.ok ? { tone: 'success', text: r.message ?? 'Done' } : { tone: 'danger', text: r.error })
           router.refresh()
         }}
       >
-        {busy && <Loader2 className="h-4 w-4 animate-spin" />} {label}
-      </Button>
-      <Flash flash={flash} />
+        {label}
+      </LoadingButton>
     </>
   )
 }
@@ -63,24 +62,24 @@ export function ProcessRefundButton({ refundId, label = 'Process refund' }: { re
 export function CheckRefundButton({ refundId }: { refundId: string }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
-  const [flash, setFlash] = useFlash()
+  const [, setFlash] = useFlash()
   return (
     <>
-      <Button
+      <LoadingButton
         size="sm"
         variant="secondary"
-        disabled={busy}
+        loading={busy}
+        loadingText="Checking…"
         onClick={async () => {
           setBusy(true)
-          const r = await checkRefundStatusAction(refundId)
+          const r = await call(checkRefundStatusAction(refundId))
           setBusy(false)
           setFlash(r.ok ? { tone: 'success', text: r.message ?? 'Checked' } : { tone: 'danger', text: r.error })
           router.refresh()
         }}
       >
-        {busy && <Loader2 className="h-4 w-4 animate-spin" />} Check status
-      </Button>
-      <Flash flash={flash} />
+        Check status
+      </LoadingButton>
     </>
   )
 }
@@ -88,7 +87,7 @@ export function CheckRefundButton({ refundId }: { refundId: string }) {
 /** REFUNDED only with evidence of the customer's bank credit (recorded with your name and the time). */
 export function ConfirmCreditButton({ refundId, amount }: { refundId: string; amount: string }) {
   const router = useRouter()
-  const [flash, setFlash] = useFlash()
+  const [, setFlash] = useFlash()
   return (
     <>
       <ConfirmDialog
@@ -101,13 +100,13 @@ export function ConfirmCreditButton({ refundId, amount }: { refundId: string; am
         reasonLabel="Evidence"
         reasonPlaceholder="e.g. Customer sent bank statement showing credit on 21 Nov, UTR 6322…"
         confirmLabel="Mark as refunded"
+        busyLabel="Saving…"
         onConfirm={async (evidence) => {
-          const r = await confirmRefundCreditAction(refundId, evidence)
+          const r = await call(confirmRefundCreditAction(refundId, evidence))
           setFlash(r.ok ? { tone: 'success', text: r.message ?? 'Done' } : { tone: 'danger', text: r.error })
           router.refresh()
         }}
       />
-      <Flash flash={flash} />
     </>
   )
 }
@@ -116,7 +115,7 @@ export function ConfirmCreditButton({ refundId, amount }: { refundId: string; am
 export function PartialRefundButton({ paymentId, maxRupees }: { paymentId: string; maxRupees: string }) {
   const router = useRouter()
   const [amount, setAmount] = useState('')
-  const [flash, setFlash] = useFlash()
+  const [, setFlash] = useFlash()
   return (
     <span className="inline-flex flex-wrap items-center justify-end gap-2">
       <input
@@ -138,14 +137,14 @@ export function PartialRefundButton({ paymentId, maxRupees }: { paymentId: strin
         reasonLabel="Reason"
         reasonPlaceholder="e.g. Item missing from the order"
         confirmLabel="Send refund"
+        busyLabel="Processing refund…"
         onConfirm={async (reason) => {
-          const r = await partialRefundAction(paymentId, amount, reason)
+          const r = await call(partialRefundAction(paymentId, amount, reason))
           setFlash(r.ok ? { tone: 'success', text: r.message ?? 'Done' } : { tone: 'danger', text: r.error })
           if (r.ok) setAmount('')
           router.refresh()
         }}
       />
-      <Flash flash={flash} />
     </span>
   )
 }

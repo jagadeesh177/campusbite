@@ -15,6 +15,16 @@ import { VegMark } from '@/components/ui/badge'
 import { QuantityStepper } from '@/components/user/food-card'
 import { formatINR } from '@/lib/money'
 import { cn } from '@/lib/cn'
+import { call } from '@/lib/client-action'
+import { toast } from '@/components/ui/toast'
+
+type Stage = 'placing' | 'opening' | 'confirming' | 'leaving'
+const STAGE_TEXT: Record<Stage, string> = {
+  placing: 'Placing order…',
+  opening: 'Opening payment…',
+  confirming: 'Confirming payment…',
+  leaving: 'Opening your order…',
+}
 
 export function CheckoutView({
   tz,
@@ -33,6 +43,7 @@ export function CheckoutView({
   const [slot, setSlot] = useState<string>('asap')
   const [slotsOpen, setSlotsOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [stage, setStage] = useState<Stage>('placing')
   const savedPhone = toIndianMobile(user.phone)
   const [phone, setPhone] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -63,18 +74,24 @@ export function CheckoutView({
       return
     }
     setBusy(true)
-    const result = await placeOrderAction({
-      items: cart.lines.map((l) => ({ foodItemId: l.foodItemId, quantity: l.quantity })),
-      idempotencyKey: cart.checkoutKey,
-      pickupSlot: slot === 'asap' ? null : slot,
-    })
+    setStage('placing')
+    // Same checkoutKey on a retry: the server returns the same order instead of making a second one
+    const result = await call(
+      placeOrderAction({
+        items: cart.lines.map((l) => ({ foodItemId: l.foodItemId, quantity: l.quantity })),
+        idempotencyKey: cart.checkoutKey,
+        pickupSlot: slot === 'asap' ? null : slot,
+      }),
+    )
     if (!result.ok) {
       setError(result.error)
+      toast.error(result.error)
       setBusy(false)
       return
     }
+    setStage('opening')
     const session = result.data
-    if (provider === 'razorpay' && !savedPhone && contact) await savePhoneAction(contact) // asked only once
+    if (provider === 'razorpay' && !savedPhone && contact) await call(savePhoneAction(contact)) // asked only once
     cart.clear() // order now exists server-side; payment can be retried from the order page
 
     if (session.provider === 'SIMULATOR') {
@@ -82,12 +99,18 @@ export function CheckoutView({
       return
     }
     try {
-      const outcome = await payWithRazorpay(session, { name: user.name, email: user.email, contact })
+      const outcome = await payWithRazorpay(
+        session,
+        { name: user.name, email: user.email, contact },
+        { onVerifying: () => setStage('confirming') },
+      )
+      setStage('leaving')
       // Full page load (not client navigation): the order page is re-read from
       // the server, which is the only place that decides whether it is paid.
       window.location.assign(`/user/orders/${session.orderId}${outcome === 'dismissed' ? '?payment=cancelled' : '?paid=1'}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Payment failed')
+      setStage('leaving')
       window.location.assign(`/user/orders/${session.orderId}?payment=failed`)
     }
   }
@@ -241,6 +264,7 @@ export function CheckoutView({
             type="button"
             onClick={pay}
             disabled={busy || loading || blocked}
+            aria-busy={busy || undefined}
             className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-primary px-5 py-3 text-white shadow-lg shadow-primary/25 transition hover:brightness-110 disabled:opacity-60"
           >
             <span className="text-left leading-tight">
@@ -249,7 +273,7 @@ export function CheckoutView({
             </span>
             <span className="inline-flex items-center gap-2 font-semibold">
               {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Lock className="h-4.5 w-4.5" />}
-              {busy ? 'Opening payment…' : 'Pay & Place Order'}
+              {busy ? STAGE_TEXT[stage] : 'Pay & Place Order'}
               {!busy && <ArrowRight className="h-5 w-5" />}
             </span>
           </button>

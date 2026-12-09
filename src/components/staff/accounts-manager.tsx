@@ -2,15 +2,16 @@
 
 import { useRouter } from 'next/navigation'
 import { useActionState, useState } from 'react'
-import { KeyRound, Loader2, Pencil, UserPlus } from 'lucide-react'
+import { KeyRound, Pencil, UserPlus } from 'lucide-react'
 import { createAccountAction, resetPasswordAction, setAccountStatusAction, updatePermissionsAction } from '@/app/actions/staff'
 import { Button } from '@/components/ui/button'
 import { Card, CardBody, CardHeader } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox, Field, Input } from '@/components/ui/form'
 import { Notice } from '@/components/ui/misc'
-import { ConfirmDialog, Flash, SubmitButton, useFlash } from '@/components/ui/client'
+import { ConfirmDialog, LoadingButton, SubmitButton, useFlash } from '@/components/ui/client'
 import type { ActionResult } from '@/lib/errors'
+import { call } from '@/lib/client-action'
 
 export interface AccountRow {
   id: string
@@ -56,7 +57,7 @@ export function AccountsManager({
   const [draft, setDraft] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [reset, setReset] = useState<{ email: string; password: string } | null>(null)
-  const [flash, setFlash] = useFlash()
+  const [, setFlash] = useFlash()
 
   const created = createState?.ok && !hideCreated ? createState.data : null
   // Only shown after a client action, so window is available
@@ -64,7 +65,7 @@ export function AccountsManager({
 
   async function savePermissions(id: string) {
     setBusy(true)
-    const r = await updatePermissionsAction(id, draft)
+    const r = await call(updatePermissionsAction(id, draft))
     setBusy(false)
     setFlash(r.ok ? { tone: 'success', text: r.message ?? 'Saved' } : { tone: 'danger', text: r.error })
     if (r.ok) setEditing(null)
@@ -109,7 +110,7 @@ export function AccountsManager({
               </fieldset>
               <div className="flex justify-end gap-2">
                 <Button variant="ghost" onClick={() => setShowCreate(false)}>Cancel</Button>
-                <SubmitButton pendingText="Creating…">Create account</SubmitButton>
+                <SubmitButton pendingText="Creating account…">Create account</SubmitButton>
               </div>
             </form>
           )}
@@ -139,8 +140,9 @@ export function AccountsManager({
                         title={`Reset password for ${a.name}?`}
                         description="They’ll be signed out and must set a new password with the temporary one."
                         confirmLabel="Reset"
+                        busyLabel="Resetting…"
                         onConfirm={async () => {
-                          const r = await resetPasswordAction(a.id)
+                          const r = await call(resetPasswordAction(a.id))
                           if (r.ok) setReset({ email: a.email, password: r.data.tempPassword })
                           else setFlash({ tone: 'danger', text: r.error })
                         }}
@@ -153,8 +155,9 @@ export function AccountsManager({
                         description={a.status === 'ACTIVE' ? 'They will be signed out immediately.' : 'They will be able to sign in again.'}
                         confirmVariant={a.status === 'ACTIVE' ? 'danger' : 'primary'}
                         confirmLabel={a.status === 'ACTIVE' ? 'Deactivate' : 'Reactivate'}
+                        busyLabel={a.status === 'ACTIVE' ? 'Deactivating…' : 'Reactivating…'}
                         onConfirm={async () => {
-                          const r = await setAccountStatusAction(a.id, a.status !== 'ACTIVE')
+                          const r = await call(setAccountStatusAction(a.id, a.status !== 'ACTIVE'))
                           setFlash(r.ok ? { tone: 'success', text: r.message ?? 'Done' } : { tone: 'danger', text: r.error })
                           router.refresh()
                         }}
@@ -176,9 +179,9 @@ export function AccountsManager({
                     </div>
                     <div className="mt-4 flex justify-end gap-2">
                       <Button variant="ghost" size="sm" onClick={() => setEditing(null)}>Cancel</Button>
-                      <Button size="sm" onClick={() => savePermissions(a.id)} disabled={busy}>
-                        {busy && <Loader2 className="h-4 w-4 animate-spin" />} Save permissions
-                      </Button>
+                      <LoadingButton size="sm" onClick={() => savePermissions(a.id)} loading={busy} loadingText="Saving…">
+                        Save permissions
+                      </LoadingButton>
                     </div>
                   </div>
                 ) : (
@@ -191,7 +194,6 @@ export function AccountsManager({
           </ul>
         </CardBody>
       </Card>
-      <Flash flash={flash} />
     </div>
   )
 }

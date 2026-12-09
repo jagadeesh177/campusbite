@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useCart } from '@/components/portal/cart-context'
 import { formatINR } from '@/lib/money'
 import { cn } from '@/lib/cn'
+import { toast } from '@/components/ui/toast'
 import type { MenuItemView } from '@/lib/queries/user'
 
 export function QuantityStepper({
@@ -50,8 +51,11 @@ export function QuantityStepper({
 export function FoodCard({ item, layout = 'grid' }: { item: MenuItemView; layout?: 'grid' | 'row' }) {
   const cart = useCart()
   const qty = cart.quantityOf(item.id)
-  const add = () =>
+  // Adding is instant (the cart lives in this browser until checkout), so a short confirmation is enough
+  const add = () => {
     cart.add({ foodItemId: item.id, name: item.name, unitPaise: item.pricePaise, imageUrl: item.imageUrl, isVeg: item.isVeg })
+    toast.success(`${item.name} added to your cart`, 1800)
+  }
 
   const action = !item.isAvailable ? (
     <span className="rounded-lg bg-[#EEF2EF] px-3 py-1.5 text-xs font-semibold text-subtle">Sold out</span>

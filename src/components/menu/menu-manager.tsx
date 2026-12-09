@@ -2,18 +2,19 @@
 
 import { useRouter } from 'next/navigation'
 import { useActionState, useEffect, useRef, useState } from 'react'
-import { Pencil, Plus, Search, Tags } from 'lucide-react'
+import { Pencil, Plus, Search, Tags, Loader2 } from 'lucide-react'
 import { saveCategoryAction, saveFoodItemAction, toggleAvailabilityAction } from '@/app/actions/canteen'
 import { Button } from '@/components/ui/button'
 import { Card, CardBody, CardHeader } from '@/components/ui/card'
 import { Badge, VegMark } from '@/components/ui/badge'
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/form'
 import { FoodImage, Notice } from '@/components/ui/misc'
-import { Flash, SubmitButton, useFlash } from '@/components/ui/client'
+import { SubmitButton, useFlash } from '@/components/ui/client'
 import { formatINR } from '@/lib/money'
 import { cn } from '@/lib/cn'
 import type { ActionResult } from '@/lib/errors'
 import type { MenuAdminData } from '@/lib/queries/menu-admin'
+import { call } from '@/lib/client-action'
 
 type Item = MenuAdminData['items'][number]
 type Category = MenuAdminData['categories'][number]
@@ -43,7 +44,7 @@ export function MenuManager({ data }: { data: MenuAdminData }) {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Item | 'new' | null>(null)
   const [pending, setPending] = useState<string | null>(null)
-  const [flash, setFlash] = useFlash()
+  const [, setFlash] = useFlash()
 
   const items = data.items.filter(
     (i) =>
@@ -53,7 +54,7 @@ export function MenuManager({ data }: { data: MenuAdminData }) {
 
   async function toggle(item: Item) {
     setPending(item.id)
-    const r = await toggleAvailabilityAction(item.id, !item.isAvailable)
+    const r = await call(toggleAvailabilityAction(item.id, !item.isAvailable))
     setPending(null)
     setFlash(r.ok ? { tone: 'success', text: `${item.name} is now ${item.isAvailable ? 'sold out' : 'available'}.` } : { tone: 'danger', text: r.error })
     router.refresh()
@@ -107,7 +108,10 @@ export function MenuManager({ data }: { data: MenuAdminData }) {
                 <span className={cn('hidden text-sm font-semibold sm:inline', i.isAvailable ? 'text-success' : 'text-subtle')}>
                   {i.isAvailable ? 'Available' : 'Sold out'}
                 </span>
-                <Switch checked={i.isAvailable} onChange={() => toggle(i)} disabled={pending === i.id} label={`${i.name} available`} />
+                <span className="inline-flex items-center gap-2">
+                  {pending === i.id && <Loader2 className="h-4 w-4 animate-spin text-muted" aria-label="Updating" />}
+                  <Switch checked={i.isAvailable} onChange={() => toggle(i)} disabled={pending === i.id} label={`${i.name} available`} />
+                </span>
                 <Button variant="ghost" size="icon" onClick={() => setEditing(i)} aria-label={`Edit ${i.name}`}>
                   <Pencil className="h-4.5 w-4.5" />
                 </Button>
@@ -134,7 +138,6 @@ export function MenuManager({ data }: { data: MenuAdminData }) {
           }}
         />
       )}
-      <Flash flash={flash} />
     </div>
   )
 }
@@ -205,7 +208,7 @@ function ItemEditor({ item, categories, onClose }: { item: Item | null; categori
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={() => ref.current?.close()}>Cancel</Button>
-          <SubmitButton pendingText="Saving…">Save item</SubmitButton>
+          <SubmitButton pendingText={item ? 'Updating item…' : 'Adding item…'}>{item ? 'Save item' : 'Add item'}</SubmitButton>
         </div>
       </form>
     </dialog>
@@ -243,7 +246,7 @@ function CategoryManager({ categories }: { categories: Category[] }) {
                   <Field label="Order" htmlFor={`o-${c.id}`}><Input id={`o-${c.id}`} name="sortOrder" type="number" min={0} defaultValue={c.sortOrder} /></Field>
                   <Checkbox name="isActive" label="Visible" defaultChecked={c.isActive} className="pb-3" />
                   <div className="flex gap-2">
-                    <SubmitButton size="md">Save</SubmitButton>
+                    <SubmitButton size="md" pendingText="Saving…">Save</SubmitButton>
                     <Button variant="ghost" onClick={() => setEditingId(null)}>Cancel</Button>
                   </div>
                 </form>

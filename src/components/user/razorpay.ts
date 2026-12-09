@@ -35,6 +35,7 @@ function loadScript(): Promise<void> {
 export async function payWithRazorpay(
   session: CheckoutSession,
   prefill: { name: string; email: string; contact?: string | null },
+  hooks: { onOpen?: () => void; onVerifying?: () => void } = {},
 ): Promise<'verified' | 'pending' | 'dismissed'> {
   const contact = toIndianMobile(prefill.contact)
   await loadScript()
@@ -68,6 +69,7 @@ export async function payWithRazorpay(
         },
       },
       handler: async (resp: Record<string, string>) => {
+        hooks.onVerifying?.() // money was sent: our server now checks it with Razorpay
         try {
           const r = await fetch('/api/payments/razorpay/verify', {
             method: 'POST',
@@ -85,5 +87,6 @@ export async function payWithRazorpay(
       modal: { ondismiss: () => resolve('dismissed') },
     })
     rzp.open()
+    hooks.onOpen?.()
   })
 }

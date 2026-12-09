@@ -2,16 +2,17 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { BellRing, BellOff, CheckCircle2, ChefHat, Clock, Inbox, Loader2, PackageCheck, ShieldAlert, ShieldCheck, ThumbsUp, XCircle } from 'lucide-react'
+import { BellRing, BellOff, CheckCircle2, ChefHat, Clock, Inbox, PackageCheck, ShieldAlert, ShieldCheck, ThumbsUp, XCircle } from 'lucide-react'
 import { changeStatusAction, completePickupAction } from '@/app/actions/canteen'
 import { Button } from '@/components/ui/button'
 import { OrderStatusBadge } from '@/components/ui/badge'
-import { ConfirmDialog, Flash, useFlash } from '@/components/ui/client'
+import { ConfirmDialog, LoadingButton, useFlash } from '@/components/ui/client'
 import { LiveUpdates, type LiveEvent } from '@/components/portal/live-updates'
 import { formatINR } from '@/lib/money'
 import { cn } from '@/lib/cn'
 import type { OrderStatusValue } from '@/lib/order-status'
 import type { BoardOrder } from '@/lib/queries/canteen'
+import { call } from '@/lib/client-action'
 
 const COLUMNS: { key: string; title: string; statuses: OrderStatusValue[]; Icon: typeof Inbox; accent: string }[] = [
   { key: 'new', title: 'New orders', statuses: ['CONFIRMED'], Icon: Inbox, accent: 'bg-info' },
@@ -50,7 +51,7 @@ export function OrderBoard({ orders, tz }: { orders: BoardOrder[]; tz: string })
   const [tab, setTab] = useState('new')
   const [sound, setSound] = useState(true) // new-order sound is on by default; the kitchen can switch it off
   const [now, setNow] = useState(() => Date.now())
-  const [flash, setFlash] = useFlash()
+  const [, setFlash] = useFlash()
   const soundRef = useRef(sound)
   soundRef.current = sound
 
@@ -65,13 +66,24 @@ export function OrderBoard({ orders, tz }: { orders: BoardOrder[]; tz: string })
 
   const timeFmt = new Intl.DateTimeFormat('en-IN', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true })
 
+  const DONE: Partial<Record<OrderStatusValue, string>> = {
+    ACCEPTED: 'accepted',
+    PREPARING: 'is being prepared',
+    READY: 'is ready — the customer has been told',
+    REFUND_PENDING: 'rejected',
+  }
   async function act(order: BoardOrder, to: OrderStatusValue, reason?: string) {
-    const r = await changeStatusAction(order.id, to, reason)
-    if (r.ok) {
-      const refundNote = r.data.refund === 'failed' ? ' Refund needs staff attention.' : r.data.refund ? ' Refund requested from Razorpay.' : ''
-      setFlash({ tone: 'success', text: `${order.orderNumber} updated.${refundNote}` })
-    } else setFlash({ tone: 'danger', text: r.error })
-    router.refresh()
+    try {
+      const r = await call(changeStatusAction(order.id, to, reason))
+      if (r.ok) {
+        const refundNote = r.data.refund === 'failed' ? ' Refund needs staff attention.' : r.data.refund ? ' Refund requested from Razorpay.' : ''
+        setFlash({ tone: 'success', text: `${order.orderNumber} ${DONE[to] ?? 'updated'}.${refundNote}` })
+      } else setFlash({ tone: 'danger', text: r.error })
+    } catch {
+      setFlash({ tone: 'danger', text: 'Could not reach the server. Check the connection and try again.' })
+    } finally {
+      router.refresh()
+    }
   }
 
   return (
@@ -136,7 +148,6 @@ export function OrderBoard({ orders, tz }: { orders: BoardOrder[]; tz: string })
           )
         })}
       </div>
-      <Flash flash={flash} />
     </div>
   )
 }
@@ -158,8 +169,11 @@ function OrderCard({
   const isNew = o.status === 'CONFIRMED' && now - new Date(o.createdAt).getTime() < 2 * 60_000
   const run = async (to: OrderStatusValue) => {
     setBusy(true)
-    await onAct(o, to)
-    setBusy(false)
+    try {
+      await onAct(o, to)
+    } finally {
+      setBusy(false)
+    }
   }
   const done = ['COLLECTED', 'REFUND_PENDING', 'REFUNDED'].includes(o.status)
 
@@ -213,24 +227,24 @@ function OrderCard({
         <div className="mt-4 grid gap-2">
           {o.status === 'CONFIRMED' && (
             <div className="grid grid-cols-[1fr_auto] gap-2">
-              <Button size="lg" onClick={() => run('ACCEPTED')} disabled={busy}>
-                {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <ThumbsUp className="h-5 w-5" />} Accept order
-              </Button>
+              <LoadingButton size="lg" onClick={() => run('ACCEPTED')} loading={busy} loadingText="Accepting…">
+                <ThumbsUp className="h-5 w-5" /> Accept order
+              </LoadingButton>
               <RejectButton order={o} onAct={onAct} />
             </div>
           )}
           {o.status === 'ACCEPTED' && (
             <div className="grid grid-cols-[1fr_auto] gap-2">
-              <Button size="lg" onClick={() => run('PREPARING')} disabled={busy}>
-                {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <ChefHat className="h-5 w-5" />} Start preparing
-              </Button>
+              <LoadingButton size="lg" onClick={() => run('PREPARING')} loading={busy} loadingText="Updating status…">
+                <ChefHat className="h-5 w-5" /> Start preparing
+              </LoadingButton>
               <RejectButton order={o} onAct={onAct} />
             </div>
           )}
           {o.status === 'PREPARING' && (
-            <Button size="lg" variant="success" onClick={() => run('READY')} disabled={busy}>
-              {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <PackageCheck className="h-5 w-5" />} Mark ready
-            </Button>
+            <LoadingButton size="lg" variant="success" onClick={() => run('READY')} loading={busy} loadingText="Updating status…">
+              <PackageCheck className="h-5 w-5" /> Mark ready
+            </LoadingButton>
           )}
           {o.status === 'READY' && <CollectButton order={o} onCollected={onCollected} />}
         </div>
@@ -252,6 +266,7 @@ function RejectButton({ order, onAct }: { order: BoardOrder; onAct: (o: BoardOrd
       reasonPlaceholder="e.g. Samosas sold out"
       confirmLabel="Reject & refund"
       confirmVariant="danger"
+      busyLabel="Rejecting…"
       onConfirm={(reason) => onAct(order, 'REFUND_PENDING', reason)}
     />
   )
@@ -275,9 +290,15 @@ function CollectButton({ order, onCollected }: { order: BoardOrder; onCollected:
             e.preventDefault()
             setBusy(true)
             setError(null)
-            // Bind the token to THIS order so the wrong bag can't be handed over
-            const r = await completePickupAction(`CB1:${order.orderNumber}:${token.trim().toUpperCase()}`)
-            setBusy(false)
+            let r
+            try {
+              // Bind the token to THIS order so the wrong bag can't be handed over
+              r = await call(completePickupAction(`CB1:${order.orderNumber}:${token.trim().toUpperCase()}`))
+            } catch {
+              r = { ok: false as const, error: 'Could not reach the server. Check the connection and try again.' }
+            } finally {
+              setBusy(false)
+            }
             if (!r.ok) return setError(r.error)
             ref.current?.close()
             onCollected(order.orderNumber)
@@ -299,9 +320,9 @@ function CollectButton({ order, onCollected }: { order: BoardOrder; onCollected:
           {error && <p className="mt-3 text-sm font-medium text-danger-ink" role="alert">{error}</p>}
           <div className="mt-6 flex justify-end gap-2">
             <Button variant="ghost" onClick={() => ref.current?.close()}>Cancel</Button>
-            <Button type="submit" disabled={busy || token.trim().length < 6}>
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />} Verify & hand over
-            </Button>
+            <LoadingButton type="submit" loading={busy} loadingText="Verifying…" disabled={token.trim().length < 6}>
+              Verify & hand over
+            </LoadingButton>
           </div>
         </form>
       </dialog>

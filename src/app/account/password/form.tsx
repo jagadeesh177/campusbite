@@ -21,7 +21,7 @@ export function ChangePasswordForm() {
       <Field label="Confirm new password" htmlFor="confirmPassword" error={fe?.confirmPassword}>
         <Input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" required />
       </Field>
-      <SubmitButton size="lg" className="w-full" pendingText="Saving…">
+      <SubmitButton size="lg" className="w-full" pendingText="Saving password…">
         Save password
       </SubmitButton>
     </form>

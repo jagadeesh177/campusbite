@@ -5,6 +5,8 @@ import { useState, useTransition } from 'react'
 import { Loader2, Pause, Play } from 'lucide-react'
 import { setAcceptingOrdersAction } from '@/app/actions/canteen'
 import { cn } from '@/lib/cn'
+import { call } from '@/lib/client-action'
+import { toast } from '@/components/ui/toast'
 
 /** One big switch: pause or resume new online orders. */
 export function AcceptingSwitch({ accepting }: { accepting: boolean }) {
@@ -22,8 +24,9 @@ export function AcceptingSwitch({ accepting }: { accepting: boolean }) {
         onClick={() =>
           start(async () => {
             setError(null)
-            const r = await setAcceptingOrdersAction(!accepting)
+            const r = await call(setAcceptingOrdersAction(!accepting))
             if (!r.ok) setError(r.error)
+            else toast.success(accepting ? 'New orders paused.' : 'Taking orders again.')
             router.refresh()
           })
         }
@@ -33,7 +36,7 @@ export function AcceptingSwitch({ accepting }: { accepting: boolean }) {
         )}
       >
         {pending ? <Loader2 className="h-5 w-5 animate-spin" /> : accepting ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
-        {accepting ? 'Taking orders · Pause' : 'Orders paused · Resume'}
+        {pending ? (accepting ? 'Pausing…' : 'Resuming…') : accepting ? 'Taking orders · Pause' : 'Orders paused · Resume'}
       </button>
       {error && <span className="text-sm text-danger-ink">{error}</span>}
     </div>
