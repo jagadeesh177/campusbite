@@ -44,6 +44,11 @@ export function CheckoutView({
   const [slotsOpen, setSlotsOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [stage, setStage] = useState<Stage>('placing')
+  // What the customer pressed Pay for. While the order is being placed and paid
+  // (and while the page switches to the order), the cart shows this snapshot, so the
+  // items never vanish even though the saved cart is emptied before leaving.
+  const [paying, setPaying] = useState<typeof cart.lines | null>(null)
+  const lines = paying ?? cart.lines
   const savedPhone = toIndianMobile(user.phone)
   const [phone, setPhone] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -74,6 +79,7 @@ export function CheckoutView({
       return
     }
     setBusy(true)
+    setPaying(cart.lines)
     setStage('placing')
     // Same checkoutKey on a retry: the server returns the same order instead of making a second one
     const result = await call(
@@ -95,6 +101,7 @@ export function CheckoutView({
       setError(result.error)
       toast.error(result.error)
       setBusy(false)
+      setPaying(null)
       return
     }
     setStage('opening')
@@ -139,7 +146,7 @@ export function CheckoutView({
         <h2 className="mb-2 text-xs font-semibold tracking-wide text-subtle uppercase">Order summary</h2>
         <Card>
           <ul className="divide-y divide-line">
-            {cart.lines.map((line) => {
+            {lines.map((line) => {
               const q = byId.get(line.foodItemId)
               const problem = quote ? (!q ? 'No longer on the menu' : !q.available ? 'Sold out — remove to continue' : null) : null
               return (
