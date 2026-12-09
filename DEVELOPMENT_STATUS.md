@@ -12,7 +12,7 @@ Legend: ✅ done & verified · 🟡 works, needs attention · ⛔ not built
 | Customer sign-in | ✅ | **Google only**, run on our own domain (OAuth + PKCE, no third party in between). First sign-in creates a `USER`; Google app published (*In production*). Verified live and on localhost |
 | Staff / kitchen sign-in | ✅ | Email + password, accounts created only by an administrator, temporary password → forced change, admin reset. Verified live and on localhost |
 | Role-based access | ✅ | Enforced in middleware, layouts, pages, server actions, API routes and services; roles read only from the database |
-| Customer portal | ✅ | Menu (compact list on phones, photo grid on larger screens), cart & checkout, Razorpay payment, live tracking with pickup QR/code, cancel, profile, delete account |
+| Customer portal | ✅ | Menu (compact list on phones, photo grid on larger screens), cart & checkout, Razorpay payment, live tracking with pickup QR/code, cancel, profile |
 | Kitchen portal | ✅ | Orders board with pause/resume, accept → prepare → ready, pickup verification (QR camera + code), history, menu |
 | Staff portal | ✅ | Dashboard, orders, users, menu, payments & refunds, reports + CSV, accounts, settings + activity log |
 | Payments | ✅ | Razorpay **live**; signature + server-side fetch before confirming; idempotent webhooks; a duplicate second payment is refunded automatically |

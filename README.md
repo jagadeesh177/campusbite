@@ -64,7 +64,7 @@ Business logic lives in `src/lib/**` as plain functions that take an explicit `A
 
 | Portal | Menu | What it's for |
 |---|---|---|
-| **User** (`/login`, Google) | Home · Cart · My Orders · Profile | Home = menu with search and categories plus your current order. Cart = items, pickup time and Pay on one page. My Orders = live tracking with pickup code/QR on top, past orders below. Profile = details, delete account. |
+| **User** (`/login`, Google) | Home · Cart · My Orders · Profile | Home = menu with search and categories plus your current order. Cart = items, pickup time and Pay on one page. My Orders = live tracking with pickup code/QR on top, past orders below. Profile = your details. |
 | **Canteen** (`/login/canteen`) | Orders · Verify pickup · History · Menu | Orders board in four columns (New, Preparing, Ready, Completed) with big action buttons and a Pause/Resume switch for new orders. Verify pickup by QR or code. Menu = add/edit food, prices, sold out. |
 | **Staff** (`/login/staff`) | Dashboard · Orders · Users · Menu · Payments · Reports · Accounts · Settings | Dashboard = today's numbers + latest orders. Accounts = canteen and staff accounts (tabs). Settings = kitchen hours/fees and the activity log (tabs). Menu items depend on each staff member's permissions. |
 
@@ -163,14 +163,9 @@ Demo **users** keep their seeded password hash but customers can only sign in wi
 - The very first administrator sets their password from a terminal, never through chat or a web form: `npx tsx prisma/set-password.ts you@example.com` (runs against `DATABASE_URL`; the password is typed hidden and never printed).
 - Limits: 5 password attempts per email + network every 15 minutes, 30 per email per hour, 40 per network; Google callback 30 per network per 15 minutes.
 
-### Delete account
+### Deleting a customer's account
 
-Customers can permanently delete their account from **Profile → Delete account** (type `DELETE`). It cannot be undone:
-
-- Personal data (name, email, mobile, preferences, notifications, sessions) is erased.
-- Accounts with no orders are removed completely. Accounts with past orders are anonymised (`Deleted user`, placeholder email) so orders and payments stay as anonymous records for the canteen's accounts; unpaid orders are cancelled.
-- Deletion is refused while an order is being prepared, is ready, or has a refund pending. Staff cannot restore a deleted account.
-- Signing in with Google again later starts a brand-new, empty account.
+There is no self-service delete button. If a customer asks to be deleted, an administrator can run `deleteOwnAccount()` in `src/lib/account-deletion.ts` for that account (tested): accounts without orders are removed; accounts with orders are anonymised so order and payment records stay intact; it is refused while an order or refund is still in progress.
 
 ### Google configuration
 

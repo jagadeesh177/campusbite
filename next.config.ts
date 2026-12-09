@@ -42,6 +42,7 @@ const nextConfig: NextConfig = {
     return [
       // Google sign-in only: old password / sign-up / reset pages go to the login page
       { source: '/login/student', destination: '/login', permanent: true },
+      { source: '/goodbye', destination: '/', permanent: false },
       { source: '/login/user', destination: '/login', permanent: true },
       { source: '/login/kitchen', destination: '/login/canteen', permanent: true },
       { source: '/activate', destination: '/login', permanent: true },
