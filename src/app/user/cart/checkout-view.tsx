@@ -84,6 +84,14 @@ export function CheckoutView({
       }),
     )
     if (!result.ok) {
+      // This cart was already turned into an order that is now paid (e.g. the
+      // payment finished after the tab closed): empty it and show the orders
+      if (result.error.startsWith('This checkout was already completed')) {
+        cart.clear()
+        toast.info(result.error)
+        router.push('/user/orders')
+        return
+      }
       setError(result.error)
       toast.error(result.error)
       setBusy(false)
@@ -92,9 +100,13 @@ export function CheckoutView({
     setStage('opening')
     const session = result.data
     if (provider === 'razorpay' && !savedPhone && contact) await call(savePhoneAction(contact)) // asked only once
-    cart.clear() // order now exists server-side; payment can be retried from the order page
+    // The cart is emptied only when we leave for the order page (below), so the items
+    // and total stay on screen behind the payment window instead of dropping to ₹0.
+    // The order already exists on the server; a retry uses the same checkout key and
+    // returns that same order, never a second one.
 
     if (session.provider === 'SIMULATOR') {
+      cart.clear()
       router.push(`/user/pay/${session.paymentId}`)
       return
     }
@@ -105,12 +117,14 @@ export function CheckoutView({
         { onVerifying: () => setStage('confirming') },
       )
       setStage('leaving')
+      cart.clear() // payment finished or was closed: the order page now holds this order
       // Full page load (not client navigation): the order page is re-read from
       // the server, which is the only place that decides whether it is paid.
       window.location.assign(`/user/orders/${session.orderId}${outcome === 'dismissed' ? '?payment=cancelled' : '?paid=1'}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Payment failed')
       setStage('leaving')
+      cart.clear()
       window.location.assign(`/user/orders/${session.orderId}?payment=failed`)
     }
   }
