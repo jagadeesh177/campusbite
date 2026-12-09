@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   BarChart3,
@@ -134,7 +134,16 @@ export function PortalShell({
 }) {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
+  const router = useRouter()
   useEffect(() => setOpen(false), [pathname])
+  // Menu links on phones sit in a closed drawer, so Next.js wouldn't prepare them.
+  // Prepare every portal page's loading screen up front, so a tap shows the
+  // skeleton instantly instead of a frozen page. 'auto' = only up to the
+  // loading screen: no page data is fetched early (Next 15 defaults to 'full').
+  useEffect(() => {
+    const loadingScreenOnly = { kind: 'auto' } as unknown as Parameters<typeof router.prefetch>[1]
+    for (const item of [...nav, ...(bottomNav ?? [])]) router.prefetch(item.href, loadingScreenOnly)
+  }, [nav, bottomNav, router])
 
   return (
     <div className="min-h-dvh bg-bg">
